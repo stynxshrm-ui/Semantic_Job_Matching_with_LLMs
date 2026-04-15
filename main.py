@@ -1,26 +1,28 @@
-from src.fetch_jobs import fetch_jobs
-from src.preprocess import clean_job
 import json
-import os
+import numpy as np
+import faiss
+from src.embeddings import get_embedding
+from src.vector_store import search
 
-DATA_PATH = "data/jobs.json"
+
+def load_data():
+    jobs = json.load(open("data/jobs.json", "r", encoding="utf-8"))
+    embeddings = np.load("data/embeddings.npy")
+    index = faiss.read_index("data/index.faiss")
+    return jobs, embeddings, index
+
 
 def main():
-    raw_jobs = fetch_jobs(limit=100, max_pages=3)
+    jobs, embeddings, index = load_data()
 
-    cleaned_jobs = []
+    query = "python machine learning job in stockholm"
+    query_emb = get_embedding(query)
 
-    for job in raw_jobs:
-        cleaned = clean_job(job)
-        if cleaned:
-            cleaned_jobs.append(cleaned)
+    results = search(index, query_emb, jobs, k=5)
 
-    print(f"Raw jobs: {len(raw_jobs)}")
-    print(f"Clean jobs: {len(cleaned_jobs)}")
-
-    os.makedirs("data", exist_ok=True)
-    with open("data/jobs.json", "w", encoding="utf-8") as f:
-        json.dump(cleaned_jobs, f, indent=2, ensure_ascii=False)
+    print("\nTop matches:\n")
+    for r in results:
+        print("-", r["title"], "|", r["employer"])
 
 
 if __name__ == "__main__":
